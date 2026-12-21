@@ -1,14 +1,14 @@
-/* LawVault v9 — service worker.
+/* LawVault V10 — service worker (main release).
    Stale-while-revalidate for same-origin assets and data; navigation requests try
    the network first and fall back to the cached homepage when offline.
-   Cache name is new for the v9 public release so older caches are purged
-   and earlier releases never mix with this release's cache. The 3D model and
+   Cache name is new for V10 so older caches are purged and earlier
+   releases never mix with this release's cache. The 3D model and
    Three.js vendor files are runtime-cached after first use rather than
    precached, so installing the PWA does not force a multi-megabyte
    download on a weak connection.
    Note: Google Sheet reads (docs.google.com) are cross-origin and are
    never cached here, so Sheet edits show up without a cache purge. */
-var CACHE = 'lawvault-v9-release-1';
+var CACHE = 'lawvault-v10-release-1';
 var CORE = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ var CORE = [
   './assets/js/search.js',
   './assets/js/stage.js',
   './assets/js/library3d.js',
+  './assets/js/v10.js',
   './assets/js/admin.js',
   './assets/images/logo.svg',
   './assets/images/icon-192.png',

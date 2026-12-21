@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LawVault — Your LLB Class Knowledge Library</title>
+<title>LawVault V10 — Your LLB Class Knowledge Library</title>
 <meta name="description" content="LawVault: your LLB class notes, case laws, papers and exam resources, organised in one place. Notes are stored on Google Drive; this site is the index and navigation layer.">
-<meta name="theme-color" content="#060809">
+<meta name="theme-color" content="#06100c">
 <link rel="icon" type="image/svg+xml" href="./assets/images/logo.svg">
 <link rel="apple-touch-icon" href="./assets/images/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600;700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..800&family=Martian+Mono:wght@300;400;600&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="./assets/img/keyframe-library.webp" imagesrcset="./assets/img/keyframe-library-sm.webp 800w, ./assets/img/keyframe-library.webp 1600w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" href="./assets/img/keyframe-library.webp" fetchpriority="high">
 <link rel="stylesheet" href="./assets/css/style.css">
 <script type="importmap">
 {"imports":{"three":"./assets/vendor/three.module.js"}}
@@ -78,11 +78,15 @@
 <!-- Preloader: wordmark holds, then lifts like a curtain (stage.js).
      Only rendered on high/medium tiers, first visit of the session. -->
 <div class="preloader" id="preloader" aria-hidden="true">
+  <canvas class="preloader-canvas" id="preloaderCanvas"></canvas>
+  <p class="preloader-phrase" id="preloaderPhrase">Ink settling into order</p>
   <div class="preloader-in">
     <p class="preloader-word">LAW<em>VAULT</em></p>
     <div class="preloader-line"><span id="preloaderBar"></span></div>
-    <p class="label preloader-sub">LLB Class Knowledge Library · V9</p>
+    <p class="label preloader-sub">LLB Class Knowledge Library · V10</p>
   </div>
+  <p class="preloader-count"><span id="preloaderCount">0</span><small>%</small></p>
+  <p class="label preloader-spec" id="preloaderSpec">Opening the library</p>
 </div>
 
 <header class="site-header" id="siteHeader">
@@ -118,21 +122,18 @@
   <div class="stage-sticky" id="stageSticky">
     <div class="film" id="film" aria-hidden="true">
       <img class="film-frame" data-frame="0" src="./assets/img/keyframe-library.webp"
-           srcset="./assets/img/keyframe-library-sm.webp 800w, ./assets/img/keyframe-library.webp 1600w" sizes="100vw"
            width="1600" height="900" alt="" fetchpriority="high">
       <img class="film-frame" data-frame="1" src="./assets/img/keyframe-shelves.webp"
-           srcset="./assets/img/keyframe-shelves-sm.webp 800w, ./assets/img/keyframe-shelves.webp 1600w" sizes="100vw"
            width="1600" height="900" alt="" loading="lazy">
       <img class="film-frame" data-frame="2" src="./assets/img/keyframe-scales.webp"
-           srcset="./assets/img/keyframe-scales-sm.webp 800w, ./assets/img/keyframe-scales.webp 1600w" sizes="100vw"
            width="1600" height="900" alt="" loading="lazy">
       <img class="film-frame" data-frame="3" src="./assets/img/keyframe-book.webp"
-           srcset="./assets/img/keyframe-book-sm.webp 800w, ./assets/img/keyframe-book.webp 1600w" sizes="100vw"
            width="1600" height="900" alt="" loading="lazy">
       <canvas class="library-3d" id="library3d" aria-hidden="true"></canvas>
       <div class="film-scrim"></div>
       <div class="film-rules" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="film-glow" id="welcomeArt"></div>
+      <div class="portal" id="portal" aria-hidden="true"><span class="portal-ring"></span></div>
     </div>
 
     <div class="model-loading" id="modelLoading" role="status" aria-live="polite">
@@ -154,7 +155,7 @@
     </svg>
 
     <div class="hero-copy" id="heroCopy">
-      <p class="label hero-kicker" data-out>LLB · Class Knowledge Library</p>
+      <p class="label hero-kicker" data-out><span class="signal-dot" aria-hidden="true"></span>LLB · Class Knowledge Library · V10</p>
       <h1 class="hero-title" id="welcomeTitle" data-out data-mask>Your LLB Study Space</h1>
       <p class="hero-sub" id="welcomeSub" data-out>Welcome to LawVault — your class notes, case laws, papers and exam resources, organised in one place.</p>
       <p class="festival-note" id="festivalNote" data-out aria-live="polite"></p>
@@ -168,6 +169,18 @@
         <li class="hero-stat"><span class="hero-stat-mark" aria-hidden="true">*</span><strong>Full 3D</strong><small>Blender-built library</small></li>
       </ul>
       <p class="label scroll-cue" data-out aria-hidden="true">Scroll<span class="scroll-cue-line"></span></p>
+      <div class="hero-specimen" data-out aria-hidden="true">
+        <p><span>Semester</span><strong>01 — now open</strong></p>
+        <p><span>Papers</span><strong>Five, unit by unit</strong></p>
+        <p><span>Library</span><strong>Blender-built, real time</strong></p>
+      </div>
+      <nav class="camera-presets" data-out aria-label="Library camera views">
+        <span class="label camera-presets-label">Camera</span>
+        <button type="button" data-jump-u="0">Wide</button>
+        <button type="button" data-jump-u="0.27">Shelves</button>
+        <button type="button" data-jump-u="0.575">Scales</button>
+        <button type="button" data-jump-u="0.83">Open book</button>
+      </nav>
     </div>
 
     <!-- Ivory chapter cards, driven by stage.js -->
@@ -210,31 +223,28 @@
       <div class="stage-card-cta" data-k><a class="btn glint" href="#exam"><span>Start preparing →</span></a></div>
     </article>
 
-    <div class="chapter-rail" id="chapterRail" aria-hidden="true">
+    <nav class="chapter-rail" id="chapterRail" aria-label="Library chapters">
       <div class="chapter-rail-in">
-        <span class="rail-track"></span>
-        <span class="rail-fill" id="railFill"></span>
-        <div class="rail-stop" data-stop="0"><span class="label rail-name">Semester Notes</span><span class="label rail-num">01</span><span class="rail-tick"></span></div>
-        <div class="rail-stop" data-stop="1"><span class="label rail-name">Case Law Library</span><span class="label rail-num">02</span><span class="rail-tick"></span></div>
-        <div class="rail-stop" data-stop="2"><span class="label rail-name">Exam Preparation</span><span class="label rail-num">03</span><span class="rail-tick"></span></div>
+        <span class="rail-track" aria-hidden="true"></span>
+        <span class="rail-fill" id="railFill" aria-hidden="true"></span>
+        <button type="button" class="rail-stop" data-stop="0" data-jump-u="0.27"><span class="label rail-name">Semester Notes</span><span class="label rail-num">01</span><span class="rail-tick" aria-hidden="true"></span></button>
+        <button type="button" class="rail-stop" data-stop="1" data-jump-u="0.575"><span class="label rail-name">Case Law Library</span><span class="label rail-num">02</span><span class="rail-tick" aria-hidden="true"></span></button>
+        <button type="button" class="rail-stop" data-stop="2" data-jump-u="0.83"><span class="label rail-name">Exam Preparation</span><span class="label rail-num">03</span><span class="rail-tick" aria-hidden="true"></span></button>
+        <a class="rail-stop rail-index" href="#today"><span class="label rail-name">Notes Index</span><span class="label rail-num">§</span><span class="rail-tick" aria-hidden="true"></span></a>
       </div>
-    </div>
+    </nav>
 
     <div class="outro" id="outro" aria-hidden="true">
       <p class="outro-line"><span class="outro-mask"><span class="outro-inner" data-line>Every note.</span></span>
       <span class="outro-mask"><span class="outro-inner accent" data-line><em>One</em> vault.</span></span></p>
     </div>
   </div>
-  <!-- Hold stops: a fast flick lands on the next chapter instead of
-       skipping two or three. --u = position through the stage scroll. -->
-  <i class="snap-stop" style="--u:0" aria-hidden="true"></i>
-  <i class="snap-stop" style="--u:0.29" aria-hidden="true"></i>
-  <i class="snap-stop" style="--u:0.60" aria-hidden="true"></i>
-  <i class="snap-stop" style="--u:0.85" aria-hidden="true"></i>
-  <i class="snap-stop" style="--u:0.985" aria-hidden="true"></i>
 </section>
 
 <!-- ============ CLOSING SHEET: the real library ============ -->
+<div class="sheet-wave" aria-hidden="true">
+  <svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path class="wave-fill" d="M0,58 C240,18 420,86 720,52 C1020,18 1200,78 1440,40 L1440,90 L0,90 Z"/><path class="wave-edge" d="M0,58 C240,18 420,86 720,52 C1020,18 1200,78 1440,40"/></svg>
+</div>
 <main class="sheet" id="library">
   <div class="wrap">
     <div id="announceBar"></div>
@@ -254,6 +264,134 @@
 
     <section class="block" id="searchResults" style="display:none" aria-label="Search results"></section>
     <section class="block" id="caseDetail" style="display:none" aria-label="Case detail"></section>
+
+
+    <!-- ===== V10 scene: the five Semester 1 papers, a horizontal
+         timeline panned by vertical scroll (v10.js). Real configured
+         notes only; each panel opens its Google Doc. ===== -->
+    <section class="block bleed" id="five-papers" aria-label="The five Semester 1 papers">
+      <div class="chapter-tag"><span class="chapter-num">02</span><span class="chapter-label">The Five Papers · Semester 1</span><span class="chapter-rule"></span></div>
+      <div class="timeline-scene" id="timelineScene">
+        <div class="timeline-sticky">
+          <div class="timeline-head">
+            <p class="label timeline-kicker"><span class="signal-dot" aria-hidden="true"></span>Semester 01 — the papers</p>
+            <h2 class="timeline-title">Five papers, <em>one shelf.</em></h2>
+            <p class="timeline-sub">Keep scrolling — the shelf pans sideways. Every panel opens the real class note.</p>
+          </div>
+          <p class="timeline-readout" aria-hidden="true"><span id="timelineIndex">01.0</span><small>/ 05</small></p>
+          <div class="timeline-viewport" id="timelineViewport">
+            <div class="timeline-track" id="timelineTrack">
+              <article class="paper-panel" data-paper="0">
+                <span class="paper-ghost" aria-hidden="true">01</span>
+                <p class="label paper-meta">Paper 01 · Semester 1</p>
+                <h3>Juris<em>prudence</em></h3>
+                <p class="paper-note">Unit 1 — Schools of Jurisprudence</p>
+                <p class="paper-date">Class note · 13 Oct 2026</p>
+                <a class="paper-open" href="https://docs.google.com/document/d/1Ouxw2OGiln9yB-cHZYTaniDe7CAOUfITHY_KTunzAaA/edit?usp=drivesdk" target="_blank" rel="noopener">Open the note <span aria-hidden="true">↗</span></a>
+              </article>
+              <article class="paper-panel" data-paper="1">
+                <span class="paper-ghost" aria-hidden="true">02</span>
+                <p class="label paper-meta">Paper 02 · Semester 1</p>
+                <h3>Law of <em>Contract</em></h3>
+                <p class="paper-note">Unit 2 — Capacity &amp; Vitiating Factors</p>
+                <p class="paper-date">Class note · 27 Oct 2026</p>
+                <a class="paper-open" href="https://docs.google.com/document/d/1oDtKBEhHIsRLpSHJ0Fzjaw-gNm3XcaGAgs9Ai44GUoY/edit?usp=drivesdk" target="_blank" rel="noopener">Open the note <span aria-hidden="true">↗</span></a>
+              </article>
+              <article class="paper-panel" data-paper="2">
+                <span class="paper-ghost" aria-hidden="true">03</span>
+                <p class="label paper-meta">Paper 03 · Semester 1</p>
+                <h3>Law of <em>Crimes-I</em></h3>
+                <p class="paper-note">Unit 1 — Concept, Mens Rea &amp; General Defences</p>
+                <p class="paper-date">Class note · 18 Oct 2026</p>
+                <a class="paper-open" href="https://docs.google.com/document/d/1pSOeViHRZSM626YRChM6NVvYaFK3iPj-dvxcyeggnys/edit?usp=drivesdk" target="_blank" rel="noopener">Open the note <span aria-hidden="true">↗</span></a>
+              </article>
+              <article class="paper-panel" data-paper="3">
+                <span class="paper-ghost" aria-hidden="true">04</span>
+                <p class="label paper-meta">Paper 04 · Semester 1</p>
+                <h3>Law of <em>Tort</em></h3>
+                <p class="paper-note">Unit 1 — Nature, Foundations &amp; General Defences</p>
+                <p class="paper-date">Class note · 21 Oct 2026</p>
+                <a class="paper-open" href="https://docs.google.com/document/d/1RRslQDTYur39p_pIRcZEBtyDcPFaV7O9TtnGExsIiNg/edit?usp=drivesdk" target="_blank" rel="noopener">Open the note <span aria-hidden="true">↗</span></a>
+              </article>
+              <article class="paper-panel" data-paper="4">
+                <span class="paper-ghost" aria-hidden="true">05</span>
+                <p class="label paper-meta">Paper 05 · Semester 1</p>
+                <h3>Constitutional <em>Law-I</em></h3>
+                <p class="paper-note">Unit 1 — History, Features, Preamble, Union &amp; Citizenship</p>
+                <p class="paper-date">Class note · 24 Oct 2026</p>
+                <a class="paper-open" href="https://docs.google.com/document/d/1-lqUiuB7JFcs7rtbbZB8b4WErrZRvcLcBgYII2rTkPo/edit?usp=drivesdk" target="_blank" rel="noopener">Open the note <span aria-hidden="true">↗</span></a>
+              </article>
+              <article class="paper-panel paper-panel-end">
+                <span class="paper-ghost" aria-hidden="true">§</span>
+                <p class="label paper-meta">Semesters 2–7</p>
+                <h3>Not yet <em>shelved.</em></h3>
+                <p class="paper-note">Later semesters are not configured yet. They will appear here as their notes are added.</p>
+                <a class="paper-open" href="#semesters">Browse by semester <span aria-hidden="true">↓</span></a>
+              </article>
+            </div>
+          </div>
+          <div class="timeline-progress" aria-hidden="true"><span id="timelineFill"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== V10 scene: anatomy of a law answer — an instrument you
+         operate (slider / hotspots), not a paragraph with a picture. ===== -->
+    <section class="block bleed" id="answer-anatomy" aria-label="Anatomy of a law answer">
+      <div class="chapter-tag"><span class="chapter-num">03</span><span class="chapter-label">Anatomy of an Answer</span><span class="chapter-rule"></span></div>
+      <div class="anatomy-scene" id="anatomyScene">
+        <div class="anatomy-grid-bg" aria-hidden="true"></div>
+        <div class="anatomy-copy">
+          <p class="label anatomy-kicker"><span class="signal-dot" aria-hidden="true"></span>The instrument · IRAC</p>
+          <h2 class="anatomy-title">Anatomy of<br>an <em>answer.</em></h2>
+          <p class="anatomy-sub">A structured law answer is built from four parts. Move the slider — or tap a hotspot — and watch the answer assemble.</p>
+          <p class="anatomy-formula" aria-hidden="true">
+            <span data-part="0">Issue</span><i>+</i><span data-part="1">Rule</span><i>+</i><span data-part="2">Application</span><i>+</i><span data-part="3">Conclusion</span>
+          </p>
+          <div class="anatomy-control">
+            <label class="label" for="anatomySlider">Build the answer</label>
+            <input type="range" id="anatomySlider" min="0" max="3" step="0.01" value="0" aria-describedby="anatomyOutcome">
+            <div class="anatomy-steps" role="group" aria-label="Answer parts">
+              <button type="button" data-step="0">Issue</button>
+              <button type="button" data-step="1">Rule</button>
+              <button type="button" data-step="2">Apply</button>
+              <button type="button" data-step="3">Conclude</button>
+            </div>
+          </div>
+        </div>
+        <div class="anatomy-stage">
+          <p class="anatomy-readout" aria-hidden="true"><span id="anatomyPct">25</span><small>% built</small></p>
+          <div class="anatomy-page" id="anatomyPage">
+            <span class="anatomy-dim anatomy-dim-top" aria-hidden="true"><i></i><em>answer sheet</em><i></i></span>
+            <div class="anatomy-block" data-block="0">
+              <button type="button" class="anatomy-hotspot" data-step="0" aria-label="Part 1: Issue"></button>
+              <p class="label">01 · Issue</p>
+              <p>State the legal question the problem actually asks — one precise sentence.</p>
+              <span class="anatomy-lines" aria-hidden="true"><i></i><i></i></span>
+            </div>
+            <div class="anatomy-block" data-block="1">
+              <button type="button" class="anatomy-hotspot" data-step="1" aria-label="Part 2: Rule"></button>
+              <p class="label">02 · Rule</p>
+              <p>Give the governing provision or principle, with its source.</p>
+              <span class="anatomy-lines" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+            <div class="anatomy-block" data-block="2">
+              <button type="button" class="anatomy-hotspot" data-step="2" aria-label="Part 3: Application"></button>
+              <p class="label">03 · Application</p>
+              <p>Fit the facts of the problem to the rule, element by element.</p>
+              <span class="anatomy-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <div class="anatomy-block" data-block="3">
+              <button type="button" class="anatomy-hotspot" data-step="3" aria-label="Part 4: Conclusion"></button>
+              <p class="label">04 · Conclusion</p>
+              <p>Answer the issue directly — the outcome the reasoning earns.</p>
+              <span class="anatomy-lines" aria-hidden="true"><i></i><i></i></span>
+            </div>
+          </div>
+          <p class="anatomy-outcome" id="anatomyOutcome" role="status">Issue alone is a question, not yet an answer.</p>
+        </div>
+      </div>
+    </section>
 
     <div id="sections">
       <section class="block" data-section="semesters" id="semesters" aria-label="Browse by semester">
@@ -313,6 +451,26 @@
         </div>
       </section>
     </div>
+
+    <!-- ===== V10 finale: cream editorial index, leader lines,
+         sliced numeral. Real sections only. ===== -->
+    <section class="block finale" id="finale" aria-label="LawVault index">
+      <p class="label finale-kicker"><span class="signal-dot" aria-hidden="true"></span>Index · LawVault V10</p>
+      <p class="finale-numeral" id="finaleNumeral" aria-hidden="true">
+        <span class="slice s1">V10</span><span class="slice s2">V10</span><span class="slice s3">V10</span><span class="slice s4">V10</span><span class="slice s5">V10</span>
+      </p>
+      <nav class="finale-index" aria-label="All sections">
+        <a href="#today"><span class="fi-num">01</span><span class="fi-name">Today's Notes</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Daily</span></a>
+        <a href="#five-papers"><span class="fi-num">02</span><span class="fi-name">The Five Papers</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Sem. 1</span></a>
+        <a href="#answer-anatomy"><span class="fi-num">03</span><span class="fi-name">Anatomy of an Answer</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">IRAC</span></a>
+        <a href="#semesters"><span class="fi-num">04</span><span class="fi-name">Browse by Semester</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Notes</span></a>
+        <a href="#cases"><span class="fi-num">05</span><span class="fi-name">Case Law Library</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Cases</span></a>
+        <a href="#papers"><span class="fi-num">06</span><span class="fi-name">Previous Year Papers</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Papers</span></a>
+        <a href="#exam"><span class="fi-num">07</span><span class="fi-name">Exam Preparation</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Revise</span></a>
+        <a href="#pending"><span class="fi-num">08</span><span class="fi-name">Pending &amp; Unverified</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Queue</span></a>
+        <a href="#contact"><span class="fi-num">09</span><span class="fi-name">Contact &amp; Feedback</span><span class="fi-leader" aria-hidden="true"></span><span class="fi-page">Write</span></a>
+      </nav>
+    </section>
   </div>
 </main>
 
@@ -351,6 +509,7 @@
 
 <script src="./assets/js/search.js"></script>
 <script src="./assets/js/app.js"></script>
+<script src="./assets/js/v10.js"></script>
 <script type="module" src="./assets/js/stage.js"></script>
 </body>
 </html>
