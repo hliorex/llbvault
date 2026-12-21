@@ -1,10 +1,11 @@
-/* LawVault v9 — stage.js
+/* LawVault V10 — stage.js
    The scroll-stage engine: one rAF loop drives a damped playhead
    through the real-time Blender library (library wide -> shelves ->
    scales -> book -> rewind), with the V8 keyframe film retained as a
-   fallback. It also drives ivory chapter cards, the chapter rail,
-   hero/outro copy and the header state. The flow is adapted
-   from the NAÏADE reference; all code here is original to LawVault.
+   fallback. It also drives ivory chapter cards, the tappable chapter
+   rail, hero/outro copy, the portal arch between beats, a whisper of
+   velocity skew, and the header state. Animation grammar follows the
+   references the user supplied; all code is original to LawVault.
    Device tiers are decided before first paint (inline script in
    index.html, mirrored by detectTier below):
      high   full film + blur reveals + grain + glint
@@ -52,12 +53,15 @@
   /* Scroll progress u (0..1 through the pinned stage) -> film playhead
      t in keyframe units (0..3, then a fast rewind back to 0). Holds are
      where the ivory cards live. */
+  /* Beats spread over a taller stage (see style.css) so each
+     camera move owns more scroll distance; a small scroll now moves
+     the camera proportionally less. */
   var BEATS = [
-    [0, 0], [0.055, 0],      /* hero holds while its copy leaves */
-    [0.20, 1], [0.38, 1],    /* push to the shelves, card 01 */
-    [0.52, 2], [0.68, 2],    /* glide to the scales, card 02 */
-    [0.80, 3], [0.895, 3],   /* settle on the book, card 03 */
-    [0.955, 0], [1, 0]       /* rewind to the wide shot, outro */
+    [0, 0], [0.045, 0],      /* hero holds while its copy leaves */
+    [0.185, 1], [0.36, 1],   /* push to the shelves, card 01 */
+    [0.50, 2], [0.655, 2],   /* glide to the scales, card 02 */
+    [0.785, 3], [0.875, 3],  /* settle on the book, card 03 */
+    [0.965, 0], [1, 0]       /* rewind to the wide shot, outro */
   ];
   function playheadAt(u) {
     u = clamp(u);
@@ -74,9 +78,9 @@
   }
 
   var CARDS = [
-    { inA: 0.215, inB: 0.255, outA: 0.335, outB: 0.375, side: 'left' },
-    { inA: 0.535, inB: 0.575, outA: 0.635, outB: 0.675, side: 'right' },
-    { inA: 0.810, inB: 0.845, outA: 0.865, outB: 0.895, side: 'left' }
+    { inA: 0.20, inB: 0.245, outA: 0.325, outB: 0.36, side: 'left' },
+    { inA: 0.515, inB: 0.56, outA: 0.62, outB: 0.655, side: 'right' },
+    { inA: 0.795, inB: 0.835, outA: 0.85, outB: 0.875, side: 'left' }
   ];
   function cardAmount(u, w) {
     if (u <= w.inA || u >= w.outB) return 0;
@@ -86,13 +90,13 @@
     return 1 - t * t * t;
   }
 
-  var HERO_OUT = [0.008, 0.075];
-  var OUTRO_IN = [0.93, 0.985];
+  var HERO_OUT = [0.006, 0.06];
+  var OUTRO_IN = [0.925, 0.985];
 
   function chapterAt(u) {
-    if (u < 0.19 || u > 0.91) return -1;
-    if (u < 0.51) return 0;
-    if (u < 0.79) return 1;
+    if (u < 0.175 || u > 0.89) return -1;
+    if (u < 0.49) return 0;
+    if (u < 0.77) return 1;
     return 2;
   }
 
@@ -125,12 +129,34 @@
     };
   }
 
+  /* Critically damped spring step with a velocity cap. Frame-rate
+     independent; small target changes produce proportionally small,
+     smooth movement and the cap stops fast flicks from lurching.
+     state: {x, v}; returns the same state, advanced by dt seconds. */
+  function springStep(state, target, omega, maxVel, dt) {
+    /* Substep so the spring tracks wall-clock time even when a frame
+       takes far longer than 1/60s (jank must not slow the camera). */
+    var steps = Math.max(1, Math.ceil(dt / (1 / 60)));
+    var h = dt / steps;
+    for (var i = 0; i < steps; i++) {
+      var accel = omega * omega * (target - state.x) - 2 * omega * state.v;
+      state.v += accel * h;
+      if (state.v > maxVel) state.v = maxVel;
+      if (state.v < -maxVel) state.v = -maxVel;
+      state.x += state.v * h;
+    }
+    if (Math.abs(target - state.x) < 0.00035 && Math.abs(state.v) < 0.004) {
+      state.x = target; state.v = 0;
+    }
+    return state;
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       clamp: clamp, range: range, easeOutCubic: easeOutCubic,
       detectTier: detectTier, playheadAt: playheadAt,
       cardAmount: cardAmount, chapterAt: chapterAt,
-      frameBlend: frameBlend, poseAt: poseAt,
+      frameBlend: frameBlend, poseAt: poseAt, springStep: springStep,
       BEATS: BEATS, CARDS: CARDS, HERO_OUT: HERO_OUT, OUTRO_IN: OUTRO_IN
     };
   }
@@ -204,12 +230,29 @@
         }
         modelController = controller;
         setModelState('ready');
-        window.__lawvaultV9 = {
+        window.__lawvaultV10 = {
           modelState: function () { return modelState; },
           drawCalls: function () { return controller.drawCalls; },
           triangles: function () { return controller.triangles; },
-          playhead: function () { return playhead; }
+          playhead: function () { return playheadState.x; },
+          /* Debug/verification hook: render one frame and return it. */
+          snapshot: function () {
+            controller.render(playheadState.x, smoothUState.x, -1, 0, performance.now());
+            return modelCanvas.toDataURL('image/png');
+          },
+          stats: function () {
+            return {
+              model: controller.stats,
+              scrollY: window.scrollY,
+              rawU: rawU, smoothU: smoothUState.x,
+              playhead: playheadState.x, playheadVel: playheadState.v,
+              targetPlayhead: playheadAt(smoothUState.x),
+              tier: tier
+            };
+          }
         };
+        window.__lawvaultV91 = window.__lawvaultV10;
+        window.__lawvaultV9 = window.__lawvaultV10;
         return true;
       })
       .catch(function () {
@@ -416,6 +459,7 @@
   var railFill = document.getElementById('railFill');
   var railStops = rail ? Array.prototype.slice.call(rail.querySelectorAll('.rail-stop')) : [];
   var outro = document.getElementById('outro');
+  var portal = document.getElementById('portal');
   var outroLines = outro ? Array.prototype.slice.call(outro.querySelectorAll('[data-line]')) : [];
   var header = document.getElementById('siteHeader');
   var sheet = document.getElementById('library');
@@ -423,102 +467,72 @@
 
   var isMobile = window.innerWidth < 768;
   var cardSizes = [0, 0, 0];
+  var cardKids = cards.map(function (c) {
+    return Array.prototype.slice.call(c.querySelectorAll('[data-k]'));
+  });
+  /* Layout geometry is cached and refreshed on resize/load only, so
+     the rAF loop never forces layout with getBoundingClientRect. */
+  var stageTop = 0, stageTotal = 1, sheetTop = Infinity;
   function measure() {
     isMobile = window.innerWidth < 768;
     cards.forEach(function (c, i) {
       cardSizes[i] = isMobile ? c.offsetHeight : c.offsetWidth;
     });
+    var y = window.scrollY || 0;
+    stageTop = stage.getBoundingClientRect().top + y;
+    stageTotal = Math.max(1, stage.offsetHeight - window.innerHeight);
+    if (sheet) sheetTop = sheet.getBoundingClientRect().top + y;
   }
   measure();
+  window.addEventListener('load', measure);
+  var resizeTimer = 0;
   window.addEventListener('resize', function () {
     measure();
     if (modelController) modelController.resize();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(measure, 250);
   }, { passive: true });
 
   function stageProgress() {
-    var rect = stage.getBoundingClientRect();
-    var total = stage.offsetHeight - window.innerHeight;
-    if (total <= 0) return { u: 0, onScreen: false };
+    var y = window.scrollY || 0;
     return {
-      u: clamp(-rect.top / total),
-      onScreen: rect.bottom > 0 && rect.top < window.innerHeight
+      u: clamp((y - stageTop) / stageTotal),
+      onScreen: y + window.innerHeight > stageTop &&
+        y < stageTop + stageTotal + window.innerHeight
     };
   }
 
-  var playhead = playheadAt(stageProgress().u);
+  var rawU = stageProgress().u;
+  var smoothUState = { x: rawU, v: 0 };
+  var playheadState = { x: playheadAt(rawU), v: 0 };
   var last = performance.now();
   var rafId = 0;
   var running = false;
   var lastKey = '';
+  var lastClip = '';
+  var lastHeaderOnSheet = null;
+  var fallbackPainted = true;
 
-  function styleCard(el, e, side) {
-    var off = (1 - e) * 102;
+  var cardPainted = [-1, -1, -1];
+  function styleCard(el, e, side, idx) {
+    var q = Math.round(e * 500) / 500;
+    if (cardPainted[idx] === q) return;
+    cardPainted[idx] = q;
+    var off = Math.round((1 - e) * 10200) / 100;
     el.style.transform = isMobile
       ? 'translate3d(0,' + off + '%,0)'
       : 'translate3d(' + (side === 'left' ? -off : off) + '%,0,0)';
     el.style.visibility = e < 0.002 ? 'hidden' : 'visible';
     el.style.pointerEvents = e > 0.6 ? 'auto' : 'none';
-    var kids = el.querySelectorAll('[data-k]');
+    var kids = cardKids[idx] || [];
     for (var i = 0; i < kids.length; i++) {
       var k = clamp((e - 0.25 - i * 0.07) / 0.5);
-      kids[i].style.opacity = String(k);
-      kids[i].style.transform = 'translate3d(0,' + ((1 - k) * 24) + 'px,0)';
+      kids[i].style.opacity = String(Math.round(k * 100) / 100);
+      kids[i].style.transform = 'translate3d(0,' + (Math.round((1 - k) * 240) / 10) + 'px,0)';
     }
   }
 
-  function tick(now) {
-    rafId = requestAnimationFrame(tick);
-    var dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    var sp = stageProgress();
-
-    /* header: transparent over the film, solid over the sheet */
-    if (header && sheet) {
-      var sheetTop = sheet.getBoundingClientRect().top;
-      header.classList.toggle('on-sheet', sheetTop <= 72);
-    }
-    if (!sp.onScreen) return;
-
-    /* damped playhead: chases scroll, never jumps */
-    var target = playheadAt(sp.u);
-    var rate = tier === 'high' ? 3.4 : 5.2;
-    playhead += (target - playhead) * (1 - Math.exp(-dt * rate));
-    if (Math.abs(target - playhead) < 0.0004) playhead = target;
-
-    var key = sp.u.toFixed(4) + '|' + playhead.toFixed(4) + '|' + (isMobile ? 'm' : 'd');
-    if (key === lastKey && !(modelController && modelState === 'ready')) return;
-    lastKey = key;
-    var u = sp.u;
-
-    /* cards + film narrowing */
-    var active = -1, activeE = 0;
-    var snapCards = root.getAttribute('data-anim-cards') === 'off';
-    CARDS.forEach(function (w, i) {
-      var e = cardAmount(u, w);
-      if (snapCards) e = e > 0.5 ? 1 : 0;
-      if (cards[i]) styleCard(cards[i], e, w.side);
-      if (e > activeE) { activeE = e; active = i; }
-    });
-    if (active >= 0 && activeE > 0.001) {
-      var size = (cardSizes[active] || 0) * activeE;
-      if (isMobile) {
-        film.style.clipPath = 'inset(0 0 ' + size + 'px 0)';
-      } else if (CARDS[active].side === 'left') {
-        film.style.clipPath = 'inset(0 0 0 ' + size + 'px)';
-      } else {
-        film.style.clipPath = 'inset(0 ' + size + 'px 0 0)';
-      }
-    } else {
-      film.style.clipPath = '';
-    }
-
-    /* Real-time Blender library. If it is unavailable, the keyframe
-       film below remains the complete fallback experience. */
-    if (modelController && modelState === 'ready') {
-      modelController.render(playhead, u, active, activeE, now);
-    }
-
-    /* film frames: crossfade + camera pose; lean away from the card */
+  function paintFallback(playhead, active, activeE) {
     var blend = frameBlend(playhead);
     var lean = 0;
     if (active >= 0 && !isMobile) lean = (CARDS[active].side === 'left' ? 1 : -1) * activeE * 2.4;
@@ -526,7 +540,7 @@
       var o = 0;
       if (i === blend.base) o = 1;
       else if (i === blend.top) o = blend.topOpacity;
-      img.style.opacity = String(o);
+      img.style.opacity = String(Math.round(o * 200) / 200);
       if (o > 0) {
         var pose = poseAt(i, playhead);
         var zoom = pose.scale * (1 + 0.045 * activeE);
@@ -534,7 +548,89 @@
           'translate3d(' + (pose.x + lean) + '%,' + pose.y + '%,0) scale(' + zoom + ')';
       }
     });
+  }
 
+  function tick(now) {
+    rafId = requestAnimationFrame(tick);
+    var dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    var sp = stageProgress();
+    rawU = sp.u;
+
+    /* header: transparent over the film, solid over the sheet */
+    if (header) {
+      var onSheet = (window.scrollY || 0) + 72 >= sheetTop;
+      if (onSheet !== lastHeaderOnSheet) {
+        lastHeaderOnSheet = onSheet;
+        header.classList.toggle('on-sheet', onSheet);
+      }
+    }
+    if (!sp.onScreen) {
+      /* keep state glued to scroll while away so re-entry never lurches */
+      smoothUState.x = sp.u; smoothUState.v = 0;
+      playheadState.x = playheadAt(sp.u); playheadState.v = 0;
+      return;
+    }
+
+    /* Gentle scroll physics: raw scroll -> smoothed progress
+       -> playhead, both critically damped with velocity caps. A small
+       scroll therefore produces a small, proportional camera move;
+       a fast flick is capped instead of flying through chapters.
+       Huge anchor jumps snap instantly. */
+    if (Math.abs(sp.u - smoothUState.x) > 0.35) {
+      smoothUState.x = sp.u; smoothUState.v = 0;
+      playheadState.x = playheadAt(sp.u); playheadState.v = 0;
+    } else {
+      var uCap = sp.u >= smoothUState.x ? 0.16 : 0.34;
+      springStep(smoothUState, sp.u, 4.2, uCap, dt);
+      var target = playheadAt(smoothUState.x);
+      var pCap = target >= playheadState.x ? 0.72 : 2.4; /* rewind may hurry */
+      springStep(playheadState, target, 3.4, pCap, dt);
+    }
+    var playhead = playheadState.x;
+    var u = smoothUState.x;
+
+    var key = u.toFixed(4) + '|' + playhead.toFixed(4) + '|' + (isMobile ? 'm' : 'd');
+    if (key === lastKey && !(modelController && modelState === 'ready')) return;
+    lastKey = key;
+
+    /* cards + film narrowing */
+    var active = -1, activeE = 0;
+    var snapCards = root.getAttribute('data-anim-cards') === 'off';
+    CARDS.forEach(function (w, i) {
+      var e = cardAmount(u, w);
+      if (snapCards) e = e > 0.5 ? 1 : 0;
+      if (cards[i]) styleCard(cards[i], e, w.side, i);
+      if (e > activeE) { activeE = e; active = i; }
+    });
+    var clip = '';
+    if (active >= 0 && activeE > 0.001) {
+      var size = Math.round((cardSizes[active] || 0) * activeE);
+      if (isMobile) clip = 'inset(0 0 ' + size + 'px 0)';
+      else if (CARDS[active].side === 'left') clip = 'inset(0 0 0 ' + size + 'px)';
+      else clip = 'inset(0 ' + size + 'px 0 0)';
+    }
+    if (clip !== lastClip) { lastClip = clip; film.style.clipPath = clip; }
+
+    /* Real-time Blender library. If it is unavailable, the keyframe
+       film below remains the complete fallback experience. */
+    if (modelController && modelState === 'ready') {
+      modelController.render(playhead, u, active, activeE, now);
+    }
+
+    /* Film frames are fallback only: when the 3D model is ready they
+       are hidden by CSS, so skip their per-frame DOM writes entirely. */
+    if (modelController && modelState === 'ready') {
+      if (fallbackPainted) {
+        fallbackPainted = false;
+        frames.forEach(function (img) { img.style.opacity = '0'; });
+      }
+    } else {
+      fallbackPainted = true;
+      paintFallback(playhead, active, activeE);
+    }
+
+    /* hero copy blurs away in stagger (blur on high tier only) */
     /* hero copy blurs away in stagger (blur on high tier only) */
     var hk = range(u, HERO_OUT[0], HERO_OUT[1]);
     var stagger = heroOuts.length > 1 ? 0.4 / (heroOuts.length - 1) : 0;
@@ -553,13 +649,33 @@
     /* chapter rail */
     var chapter = chapterAt(u);
     if (rail) {
-      rail.style.opacity = chapter < 0 ? '0' : '1';
-      if (railFill) railFill.style.transform = 'scaleY(' + range(u, 0.06, 0.95).toFixed(4) + ')';
+      rail.style.opacity = u > 0.965 ? '0' : '1';
+      rail.style.pointerEvents = u > 0.965 ? 'none' : 'auto';
+      if (railFill) railFill.style.transform = 'scaleY(' + range(u, 0, 0.95).toFixed(4) + ')';
       railStops.forEach(function (s, i) {
         if (i === chapter) s.setAttribute('data-on', '');
         else s.removeAttribute('data-on');
       });
     }
+
+    /* Portal arch: a brass/red-edged arch swells as the camera passes
+       between beats (shelves, scales, book), then dissolves. Physical
+       transition, never a plain fade. */
+    if (portal) {
+      var portalK = 0;
+      [0.115, 0.43, 0.72].forEach(function (c) {
+        var d = Math.abs(u - c) / 0.055;
+        if (d < 1) portalK = Math.max(portalK, 1 - d * d);
+      });
+      portal.style.opacity = (portalK * 0.9).toFixed(3);
+      portal.style.transform = 'scale(' + (0.82 + portalK * 0.34).toFixed(3) + ')';
+    }
+
+    /* Velocity skew: fast scrolls lean the film a fraction of a degree,
+       settling back as the springs catch up. Transform-only. */
+    var skew = clamp(smoothUState.v * 2.6, -0.55, 0.55);
+    film.style.transform = Math.abs(skew) > 0.01
+      ? 'scale(1.03) skewY(' + skew.toFixed(3) + 'deg)' : '';
 
     /* outro lines rise from their masks over a dimmed wide shot */
     var ok = range(u, OUTRO_IN[0], OUTRO_IN[1]);
