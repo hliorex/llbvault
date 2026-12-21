@@ -180,7 +180,7 @@
     var st = h('div', 'search-note');
     st.setAttribute('data-autostate', '1');
     panel.appendChild(st);
-    var note = h('div', 'search-note', 'Festival dates are defaults — confirm them each year in data/site-config.json.');
+    var note = h('div', 'search-note', 'Festival themes switch on automatically on their dates.');
     panel.appendChild(note);
   }
 
@@ -1383,7 +1383,36 @@
   }
 
   /* ---------- boot ---------- */
+  /* v8 beta public face: demo-labelled entries and configuration
+     placeholder text never reach the public site. Real content is
+     untouched; sections simply show their normal empty states. */
+  function publicFace() {
+    var notDemo = function (x) { return !x.demo; };
+    if (Array.isArray(CONTENT.caseLaws)) CONTENT.caseLaws = CONTENT.caseLaws.filter(notDemo);
+    if (Array.isArray(CONTENT.previousPapers)) CONTENT.previousPapers = CONTENT.previousPapers.filter(notDemo);
+    if (CONTENT.pendingContent && Array.isArray(CONTENT.pendingContent.entries)) {
+      CONTENT.pendingContent.entries = CONTENT.pendingContent.entries.filter(notDemo);
+    }
+    if (CONTENT.examPreparation && Array.isArray(CONTENT.examPreparation.cards)) {
+      CONTENT.examPreparation.cards = CONTENT.examPreparation.cards.filter(notDemo);
+      CONTENT.examPreparation.cards.forEach(function (c) {
+        if (c.description === 'Configured exam-preparation resource.') c.description = '';
+      });
+    }
+    if (Array.isArray(CONTENT.contacts)) {
+      CONTENT.contacts.forEach(function (c) {
+        if (!c.enabled) c.placeholder = 'Coming soon.';
+      });
+    }
+    if (CFG.site && CFG.site.searchNote &&
+        CFG.site.searchNote.indexOf('in this configuration') !== -1) {
+      CFG.site.searchNote =
+        'Search covers LawVault titles and descriptions. It does not search inside Google Drive files.';
+    }
+  }
+
   function renderAll() {
+    publicFace();
     document.title = (CFG.site && CFG.site.title ? CFG.site.title + ' — ' : '') + 'Your LLB Class Knowledge Library';
     renderBrand();
     renderNav();
