@@ -3,35 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LawVault — Your LLB Class Knowledge Library</title>
+<title>LawVault V9 Beta — Your LLB Class Knowledge Library</title>
 <meta name="description" content="LawVault: your LLB class notes, case laws, papers and exam resources, organised in one place. Notes are stored on Google Drive; this site is the index and navigation layer.">
-<meta name="theme-color" content="#031B17">
+<meta name="theme-color" content="#060809">
 <link rel="icon" type="image/svg+xml" href="./assets/images/logo.svg">
 <link rel="apple-touch-icon" href="./assets/images/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600;700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..800&family=Martian+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="./assets/img/keyframe-library.webp" imagesrcset="./assets/img/keyframe-library-sm.webp 800w, ./assets/img/keyframe-library.webp 1600w" imagesizes="100vw" fetchpriority="high">
 <link rel="stylesheet" href="./assets/css/style.css">
 <script type="importmap">
-{"imports": {"three": "./assets/vendor/three.module.js"}}
+{"imports":{"three":"./assets/vendor/three.module.js"}}
+</script>
+<script>
+/* Device tier, decided before first paint so the page never flashes the
+   wrong experience. Keep in sync with detectTier() in assets/js/stage.js.
+   high   = full cinematic scroll film (capable desktops)
+   medium = full flow, lighter effects (most phones / modest desktops)
+   low    = static hero + normal scroll (older phones, weak desktops,
+            data saver, slow connections)
+   reduced= prefers-reduced-motion: static, no camera move            */
+(function () {
+  var tier = 'low';
+  try {
+    var nav = navigator;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var conn = nav.connection || {};
+    var cores = nav.hardwareConcurrency || 0;
+    var mem = nav.deviceMemory || 0;
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var w = Math.min(window.screen ? window.screen.width : 0, window.innerWidth || 0) || window.innerWidth || 0;
+    if (reduced) tier = 'reduced';
+    else if (conn.saveData || /^(slow-)?2g$/.test(conn.effectiveType || '')) tier = 'low';
+    else if (cores > 0 && cores <= 2) tier = 'low';
+    else if (mem > 0 && mem <= 1.5) tier = 'low';
+    else if (coarse && w < 820) tier = (cores === 0 || cores >= 3) ? 'medium' : 'low';
+    else if (cores >= 8 && (mem === 0 || mem >= 8)) tier = 'high';
+    else if (cores >= 4 || cores === 0) tier = 'medium';
+    else tier = 'low';
+    if (tier === 'high' && conn.effectiveType === '3g') tier = 'medium';
+  } catch (e) { tier = 'low'; }
+  /* Visitor override (footer Motion toggle / ?motion=full|lite|auto):
+     full = always run the film, lite = always static, auto = detected. */
+  try {
+    var q = new URLSearchParams(location.search).get('motion');
+    if (q === 'full' || q === 'lite' || q === 'auto' || q === 'custom') localStorage.setItem('lv9-motion', q);
+    var pref = localStorage.getItem('lv9-motion');
+    if (pref === 'full' && tier !== 'high') tier = 'medium';
+    else if (pref === 'lite') tier = 'low';
+    else if (pref === 'custom') {
+      var c = {};
+      try { c = JSON.parse(localStorage.getItem('lv9-custom') || '{}'); } catch (e2) {}
+      tier = c.film === false ? 'low' : (c.effects ? 'high' : 'medium');
+      if (c.cards === false) document.documentElement.setAttribute('data-anim-cards', 'off');
+      if (c.preloader === false) document.documentElement.setAttribute('data-anim-preloader', 'off');
+    }
+  } catch (e) {}
+  document.documentElement.setAttribute('data-tier', tier);
+  try {
+    if ((tier === 'high' || tier === 'medium') &&
+        document.documentElement.getAttribute('data-anim-preloader') !== 'off' &&
+        !sessionStorage.getItem('lv9-seen')) {
+      document.documentElement.setAttribute('data-preload', '1');
+    }
+  } catch (e) {}
+})();
 </script>
 </head>
 <body>
 <a class="skip" href="#today">Skip to today's notes</a>
 
-<!-- Ascent backdrop: the static Everest photo is the default layer
-     (and the only layer without JS, without WebGL, or under reduced
-     motion). When the 3D module loads successfully it paints the live
-     terrain on the canvas above the photo. Decorative only: it never
-     receives pointer events and never blocks content. -->
-<div class="terrain-stage" aria-hidden="true">
-  <div class="terrain-fallback" id="terrainFallback"></div>
-  <canvas class="terrain-canvas" id="terrainCanvas"></canvas>
-  <div class="terrain-scrim"></div>
+<!-- Preloader: wordmark holds, then lifts like a curtain (stage.js).
+     Only rendered on high/medium tiers, first visit of the session. -->
+<div class="preloader" id="preloader" aria-hidden="true">
+  <div class="preloader-in">
+    <p class="preloader-word">LAW<em>VAULT</em></p>
+    <div class="preloader-line"><span id="preloaderBar"></span></div>
+    <p class="label preloader-sub">LLB Class Knowledge Library · V9 Beta</p>
+  </div>
 </div>
 
-<header class="site-header">
+<header class="site-header" id="siteHeader">
   <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
   <div class="header-in">
     <a class="brand" href="#home" aria-label="LawVault home">
@@ -39,7 +93,6 @@
       <span><span class="brand-name">LawVault</span><span class="brand-sub">LLB CLASS LIBRARY</span></span>
     </a>
     <nav class="main-nav" id="mainNav" aria-label="Main navigation"></nav>
-    <span class="altitude-readout" id="altitudeReadout">SCROLL 0% · 0 M</span>
     <div class="header-tools">
       <button class="icon-btn" id="searchBtn" aria-label="Search">🔍</button>
       <button class="icon-btn" id="bellBtn" aria-label="Notifications">🔔<span class="dot" id="bellDot"></span></button>
@@ -60,10 +113,34 @@
   </div>
 </div>
 
-<section class="welcome" id="home" aria-label="Welcome">
-  <div class="welcome-art" id="welcomeArt" aria-hidden="true">
-    <div class="aurora aurora-a"></div>
-    <div class="aurora aurora-b"></div>
+<!-- ============ THE STAGE: one continuous scroll-driven camera move ============ -->
+<section class="stage" id="home" aria-label="Welcome to LawVault">
+  <div class="stage-sticky" id="stageSticky">
+    <div class="film" id="film" aria-hidden="true">
+      <img class="film-frame" data-frame="0" src="./assets/img/keyframe-library.webp"
+           srcset="./assets/img/keyframe-library-sm.webp 800w, ./assets/img/keyframe-library.webp 1600w" sizes="100vw"
+           width="1600" height="900" alt="" fetchpriority="high">
+      <img class="film-frame" data-frame="1" src="./assets/img/keyframe-shelves.webp"
+           srcset="./assets/img/keyframe-shelves-sm.webp 800w, ./assets/img/keyframe-shelves.webp 1600w" sizes="100vw"
+           width="1600" height="900" alt="" loading="lazy">
+      <img class="film-frame" data-frame="2" src="./assets/img/keyframe-scales.webp"
+           srcset="./assets/img/keyframe-scales-sm.webp 800w, ./assets/img/keyframe-scales.webp 1600w" sizes="100vw"
+           width="1600" height="900" alt="" loading="lazy">
+      <img class="film-frame" data-frame="3" src="./assets/img/keyframe-book.webp"
+           srcset="./assets/img/keyframe-book-sm.webp 800w, ./assets/img/keyframe-book.webp 1600w" sizes="100vw"
+           width="1600" height="900" alt="" loading="lazy">
+      <canvas class="library-3d" id="library3d" aria-hidden="true"></canvas>
+      <div class="film-scrim"></div>
+      <div class="film-rules" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="film-glow" id="welcomeArt"></div>
+    </div>
+
+    <div class="model-loading" id="modelLoading" role="status" aria-live="polite">
+      <span class="model-loading-label">Opening the library</span>
+      <span class="model-loading-track"><span id="modelLoadingBar"></span></span>
+      <span class="model-loading-pct" id="modelLoadingPct">0%</span>
+    </div>
+
     <svg class="scales" id="scalesSvg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
       <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <path class="draw" pathLength="1" d="M100 28 L100 168"/>
@@ -75,146 +152,205 @@
         <path class="draw" pathLength="1" d="M100 40 L100 52"/>
       </g>
     </svg>
-  </div>
-  <div class="welcome-in">
-    <p class="welcome-kicker" data-mask>LLB · Class Knowledge Library</p>
-    <h1 id="welcomeTitle" data-mask>Your LLB Study Space</h1>
-    <p id="welcomeSub"></p>
-    <p class="festival-note" id="festivalNote" aria-live="polite"></p>
-    <div class="welcome-links">
-      <a class="btn small" href="#today">Today's Notes ↓</a>
-      <a class="btn ghost small" href="#semesters">Browse Semesters →</a>
+
+    <div class="hero-copy" id="heroCopy">
+      <p class="label hero-kicker" data-out>LLB · Class Knowledge Library</p>
+      <h1 class="hero-title" id="welcomeTitle" data-out data-mask>Your LLB Study Space</h1>
+      <p class="hero-sub" id="welcomeSub" data-out>Welcome to LawVault — your class notes, case laws, papers and exam resources, organised in one place.</p>
+      <p class="festival-note" id="festivalNote" data-out aria-live="polite"></p>
+      <div class="hero-links" data-out>
+        <a class="btn glint hero-go" href="#today"><span>Today's Notes</span><span class="hero-go-dot" aria-hidden="true">↓</span></a>
+        <a class="btn ghost" href="#semesters">Browse Semesters →</a>
+      </div>
+      <ul class="hero-stats" data-out aria-label="Library at a glance">
+        <li class="hero-stat"><span class="hero-stat-mark" aria-hidden="true">*</span><strong>Semester 1</strong><small>Now open</small></li>
+        <li class="hero-stat"><span class="hero-stat-mark" aria-hidden="true">*</span><strong>5 Papers</strong><small>Unit-by-unit notes</small></li>
+        <li class="hero-stat"><span class="hero-stat-mark" aria-hidden="true">*</span><strong>Full 3D</strong><small>Blender-built library</small></li>
+      </ul>
+      <p class="label scroll-cue" data-out aria-hidden="true">Scroll<span class="scroll-cue-line"></span></p>
+    </div>
+
+    <!-- Ivory chapter cards, driven by stage.js -->
+    <article class="stage-card" data-card="0" data-side="left" aria-label="Semester Notes">
+      <div class="stage-card-top" data-k><span>N°01 <span class="dim">/ 03</span></span><span>The Library</span></div>
+      <p class="label stage-card-eyebrow" data-k>Subject notes, unit by unit</p>
+      <h2 class="stage-card-title" data-k>Semester <em>Notes</em></h2>
+      <p class="stage-card-line" data-k>Detailed notes for every paper, organised semester-wise and opened straight from Google Drive.</p>
+      <dl class="stage-card-specs" data-k>
+        <div><dt>Now open</dt><dd>Semester 1</dd></div>
+        <div><dt>Papers</dt><dd>Five subjects</dd></div>
+        <div><dt>Format</dt><dd>Google Docs</dd></div>
+      </dl>
+      <div class="stage-card-cta" data-k><a class="btn glint" href="#semesters"><span>Browse the notes →</span></a></div>
+    </article>
+
+    <article class="stage-card" data-card="1" data-side="right" aria-label="Case Law Library">
+      <div class="stage-card-top" data-k><span>N°02 <span class="dim">/ 03</span></span><span>The Library</span></div>
+      <p class="label stage-card-eyebrow" data-k>Judgments that matter</p>
+      <h2 class="stage-card-title" data-k>Case Law <em>Library</em></h2>
+      <p class="stage-card-line" data-k>Important judgments broken down into facts, issues, judgment and ratio — the way exams ask for them.</p>
+      <dl class="stage-card-specs" data-k>
+        <div><dt>Each case</dt><dd>Facts → Ratio</dd></div>
+        <div><dt>Find by</dt><dd>Subject · Year</dd></div>
+        <div><dt>Focus</dt><dd>Exam relevance</dd></div>
+      </dl>
+      <div class="stage-card-cta" data-k><a class="btn glint" href="#cases"><span>Open the library →</span></a></div>
+    </article>
+
+    <article class="stage-card" data-card="2" data-side="left" aria-label="Exam Preparation">
+      <div class="stage-card-top" data-k><span>N°03 <span class="dim">/ 03</span></span><span>The Library</span></div>
+      <p class="label stage-card-eyebrow" data-k>When the exams near</p>
+      <h2 class="stage-card-title" data-k>Exam <em>Preparation</em></h2>
+      <p class="stage-card-line" data-k>Important questions, short notes, bare acts and revision checklists — gathered before you need them.</p>
+      <dl class="stage-card-specs" data-k>
+        <div><dt>Inside</dt><dd>Questions · MCQs</dd></div>
+        <div><dt>Also</dt><dd>Bare Acts</dd></div>
+        <div><dt>Plus</dt><dd>Revision checklist</dd></div>
+      </dl>
+      <div class="stage-card-cta" data-k><a class="btn glint" href="#exam"><span>Start preparing →</span></a></div>
+    </article>
+
+    <div class="chapter-rail" id="chapterRail" aria-hidden="true">
+      <div class="chapter-rail-in">
+        <span class="rail-track"></span>
+        <span class="rail-fill" id="railFill"></span>
+        <div class="rail-stop" data-stop="0"><span class="label rail-name">Semester Notes</span><span class="label rail-num">01</span><span class="rail-tick"></span></div>
+        <div class="rail-stop" data-stop="1"><span class="label rail-name">Case Law Library</span><span class="label rail-num">02</span><span class="rail-tick"></span></div>
+        <div class="rail-stop" data-stop="2"><span class="label rail-name">Exam Preparation</span><span class="label rail-num">03</span><span class="rail-tick"></span></div>
+      </div>
+    </div>
+
+    <div class="outro" id="outro" aria-hidden="true">
+      <p class="outro-line"><span class="outro-mask"><span class="outro-inner" data-line>Every note.</span></span>
+      <span class="outro-mask"><span class="outro-inner accent" data-line><em>One</em> vault.</span></span></p>
     </div>
   </div>
+  <!-- Hold stops: a fast flick lands on the next chapter instead of
+       skipping two or three. --u = position through the stage scroll. -->
+  <i class="snap-stop" style="--u:0" aria-hidden="true"></i>
+  <i class="snap-stop" style="--u:0.29" aria-hidden="true"></i>
+  <i class="snap-stop" style="--u:0.60" aria-hidden="true"></i>
+  <i class="snap-stop" style="--u:0.85" aria-hidden="true"></i>
+  <i class="snap-stop" style="--u:0.985" aria-hidden="true"></i>
 </section>
 
-<div class="marquee" aria-hidden="true">
-  <div class="marquee-inner">
-    <span>Study&nbsp;&nbsp;•&nbsp;&nbsp;Revise&nbsp;&nbsp;•&nbsp;&nbsp;Prepare&nbsp;&nbsp;•&nbsp;&nbsp;Succeed&nbsp;&nbsp;•&nbsp;&nbsp;Study&nbsp;&nbsp;•&nbsp;&nbsp;Revise&nbsp;&nbsp;•&nbsp;&nbsp;Prepare&nbsp;&nbsp;•&nbsp;&nbsp;Succeed&nbsp;&nbsp;•&nbsp;&nbsp;</span>
-    <span>Study&nbsp;&nbsp;•&nbsp;&nbsp;Revise&nbsp;&nbsp;•&nbsp;&nbsp;Prepare&nbsp;&nbsp;•&nbsp;&nbsp;Succeed&nbsp;&nbsp;•&nbsp;&nbsp;Study&nbsp;&nbsp;•&nbsp;&nbsp;Revise&nbsp;&nbsp;•&nbsp;&nbsp;Prepare&nbsp;&nbsp;•&nbsp;&nbsp;Succeed&nbsp;&nbsp;•&nbsp;&nbsp;</span>
-  </div>
-</div>
+<!-- ============ CLOSING SHEET: the real library ============ -->
+<main class="sheet" id="library">
+  <div class="wrap">
+    <div id="announceBar"></div>
+    <noscript><div class="card empty"><strong>JavaScript is off</strong>LawVault loads its content with JavaScript. Please enable JavaScript to browse the notes, or open the main Drive folder directly from the link in the site footer.</div></noscript>
 
-<main class="wrap">
-  <div id="announceBar"></div>
-  <noscript><div class="card empty"><strong>JavaScript is off</strong>LawVault loads its content from two configuration files with JavaScript. Please enable JavaScript to browse the notes, or open the main Drive folder directly from the link in the site footer.</div></noscript>
+    <div class="chapter-tag" data-chapter="today"><span class="chapter-num">01</span><span class="chapter-label">Today</span><span class="chapter-rule"></span></div>
+    <div class="main-grid" id="todayGrid">
+      <section class="block card pad" id="today" aria-label="Today's notes">
+        <div class="sec-head"><span class="ico">📖</span><h2 data-mask>TODAY'S NOTES</h2></div>
+        <div id="todayBody"><div class="empty">Loading…</div></div>
+      </section>
+      <section class="block card pad" id="updates" aria-label="Latest updates">
+        <div class="sec-head"><span class="ico">⚡</span><h2 data-mask>LATEST UPDATES</h2></div>
+        <div id="updatesBody"><div class="empty">Loading…</div></div>
+      </section>
+    </div>
 
-  <!-- priority area: today's notes + latest updates -->
-  <div class="chapter-tag" data-chapter="today"><span class="chapter-num">01</span><span class="chapter-label">Today</span><span class="chapter-rule"></span></div>
-  <div class="main-grid" id="todayGrid">
-    <section class="block card pad" id="today" aria-label="Today's notes">
-      <div class="sec-head"><span class="ico">📖</span><h2 data-mask>TODAY'S NOTES</h2></div>
-      <div id="todayBody"><div class="empty">Loading…</div></div>
-    </section>
-    <section class="block card pad" id="updates" aria-label="Latest updates">
-      <div class="sec-head"><span class="ico">⚡</span><h2 data-mask>LATEST UPDATES</h2></div>
-      <div id="updatesBody"><div class="empty">Loading…</div></div>
-    </section>
-  </div>
+    <section class="block" id="searchResults" style="display:none" aria-label="Search results"></section>
+    <section class="block" id="caseDetail" style="display:none" aria-label="Case detail"></section>
 
-  <!-- search results + case detail (shown on demand) -->
-  <section class="block" id="searchResults" style="display:none" aria-label="Search results"></section>
-  <section class="block" id="caseDetail" style="display:none" aria-label="Case detail"></section>
-
-  <!-- remaining sections, reordered/hidden from data/site-config.json -->
-  <div id="sections">
-    <section class="block" data-section="semesters" id="semesters" aria-label="Browse by semester">
-      <div class="chapter-tag"><span class="chapter-num">02</span><span class="chapter-label">Browse by Semester</span><span class="chapter-rule"></span></div>
-      <div class="card pad">
-        <div class="sec-head"><span class="ico">📚</span><h2 data-mask>BROWSE BY SEMESTER</h2>
-          <div class="sec-actions"><a class="btn ghost small" href="#semesters">View All Semesters →</a></div>
+    <div id="sections">
+      <section class="block" data-section="semesters" id="semesters" aria-label="Browse by semester">
+        <div class="chapter-tag"><span class="chapter-num">02</span><span class="chapter-label">Browse by Semester</span><span class="chapter-rule"></span></div>
+        <div class="card pad">
+          <div class="sec-head"><span class="ico">📚</span><h2 data-mask>BROWSE BY SEMESTER</h2>
+            <div class="sec-actions"><a class="btn ghost small" href="#semesters">View All Semesters →</a></div>
+          </div>
+          <p class="sec-sub">Access all subject notes, organised semester-wise.</p>
+          <div class="sem-tabs" id="semTabs" role="tablist" aria-label="Semesters"></div>
+          <div class="subj-grid" id="semGrid"></div>
         </div>
-        <p class="sec-sub">Access all subject notes, organised semester-wise.</p>
-        <div class="sem-tabs" id="semTabs" role="tablist" aria-label="Semesters"></div>
-        <div class="subj-grid" id="semGrid"></div>
-      </div>
-    </section>
+      </section>
 
-    <section class="block" data-section="cases" id="cases" aria-label="Case law library">
-      <div class="chapter-tag"><span class="chapter-num">03</span><span class="chapter-label">Case Law Library</span><span class="chapter-rule"></span></div>
-      <div class="card pad">
-        <div class="sec-head"><span class="ico">⚖️</span><h2 data-mask>CASE LAW LIBRARY</h2></div>
-        <p class="sec-sub">Important judgments with facts, issues and ratio.</p>
-        <div id="casesBody"></div>
-      </div>
-    </section>
+      <section class="block" data-section="cases" id="cases" aria-label="Case law library">
+        <div class="chapter-tag"><span class="chapter-num">03</span><span class="chapter-label">Case Law Library</span><span class="chapter-rule"></span></div>
+        <div class="card pad">
+          <div class="sec-head"><span class="ico">⚖️</span><h2 data-mask>CASE LAW LIBRARY</h2></div>
+          <p class="sec-sub">Important judgments with facts, issues and ratio.</p>
+          <div id="casesBody"></div>
+        </div>
+      </section>
 
-    <section class="block" data-section="papers" id="papers" aria-label="Previous year papers">
-      <div class="chapter-tag"><span class="chapter-num">04</span><span class="chapter-label">Previous Year Papers</span><span class="chapter-rule"></span></div>
-      <div class="card pad">
-        <div class="sec-head"><span class="ico">📄</span><h2 data-mask>PREVIOUS YEAR PAPERS</h2></div>
-        <p class="sec-sub">Year-wise question papers with model answers.</p>
-        <div id="papersBody"></div>
-      </div>
-    </section>
+      <section class="block" data-section="papers" id="papers" aria-label="Previous year papers">
+        <div class="chapter-tag"><span class="chapter-num">04</span><span class="chapter-label">Previous Year Papers</span><span class="chapter-rule"></span></div>
+        <div class="card pad">
+          <div class="sec-head"><span class="ico">📄</span><h2 data-mask>PREVIOUS YEAR PAPERS</h2></div>
+          <p class="sec-sub">Year-wise question papers with model answers.</p>
+          <div id="papersBody"></div>
+        </div>
+      </section>
 
-    <section class="block" data-section="exam" id="exam" aria-label="Exam preparation">
-      <div class="chapter-tag"><span class="chapter-num">05</span><span class="chapter-label">Exam Preparation</span><span class="chapter-rule"></span></div>
-      <div class="card pad">
-        <div class="sec-head"><span class="ico">🎯</span><h2 data-mask>EXAM PREPARATION</h2></div>
-        <p class="sec-sub">Focused resources to help you prepare better.</p>
-        <div id="examBody"></div>
-      </div>
-    </section>
+      <section class="block" data-section="exam" id="exam" aria-label="Exam preparation">
+        <div class="chapter-tag"><span class="chapter-num">05</span><span class="chapter-label">Exam Preparation</span><span class="chapter-rule"></span></div>
+        <div class="card pad">
+          <div class="sec-head"><span class="ico">🎯</span><h2 data-mask>EXAM PREPARATION</h2></div>
+          <p class="sec-sub">Focused resources to help you prepare better.</p>
+          <div id="examBody"></div>
+        </div>
+      </section>
 
-    <section class="block" data-section="pending" id="pending" aria-label="Pending and unverified content">
-      <div class="chapter-tag"><span class="chapter-num">06</span><span class="chapter-label">Pending &amp; Unverified</span><span class="chapter-rule"></span></div>
-      <div class="card pad">
-        <div class="sec-head"><span class="ico">⏳</span><h2 data-mask>PENDING &amp; UNVERIFIED CONTENT</h2></div>
-        <p class="sec-sub">Raw uploads and materials awaiting verification.</p>
-        <div id="pendingBody"></div>
-      </div>
-    </section>
+      <section class="block" data-section="pending" id="pending" aria-label="Pending and unverified content">
+        <div class="chapter-tag"><span class="chapter-num">06</span><span class="chapter-label">Pending &amp; Unverified</span><span class="chapter-rule"></span></div>
+        <div class="card pad">
+          <div class="sec-head"><span class="ico">⏳</span><h2 data-mask>PENDING &amp; UNVERIFIED CONTENT</h2></div>
+          <p class="sec-sub">Raw uploads and materials awaiting verification.</p>
+          <div id="pendingBody"></div>
+        </div>
+      </section>
 
-    <section class="block" data-section="contact" id="contact" aria-label="Contact and feedback">
-      <div class="chapter-tag"><span class="chapter-num">07</span><span class="chapter-label">Contact &amp; Feedback</span><span class="chapter-rule"></span></div>
-      <div class="card pad">
-        <div class="sec-head"><span class="ico">💬</span><h2 data-mask>CONTACT &amp; FEEDBACK</h2></div>
-        <p class="sec-sub">Have a query, suggestion or feedback? Reach out here.</p>
-        <div id="contactBody"></div>
-      </div>
-    </section>
+      <section class="block" data-section="contact" id="contact" aria-label="Contact and feedback">
+        <div class="chapter-tag"><span class="chapter-num">07</span><span class="chapter-label">Contact &amp; Feedback</span><span class="chapter-rule"></span></div>
+        <div class="card pad">
+          <div class="sec-head"><span class="ico">💬</span><h2 data-mask>CONTACT &amp; FEEDBACK</h2></div>
+          <p class="sec-sub">Have a query, suggestion or feedback? Reach out here.</p>
+          <div id="contactBody"></div>
+        </div>
+      </section>
+    </div>
   </div>
 </main>
 
 <footer class="site-footer">
   <div class="footer-in">
-    <a class="brand" href="#home" aria-label="LawVault home">
-      <img src="./assets/images/logo.svg" alt="LawVault logo" width="30" height="30">
-      <span><span class="brand-name">LawVault</span><span class="brand-sub">LLB CLASS LIBRARY</span></span>
-    </a>
-    <span class="sec-sub" id="footTag" style="margin:0"></span>
-    <nav aria-label="Footer">
-      <a href="#home">About</a>
-      <a href="#home">Privacy</a>
-      <a href="#home">Disclaimer</a>
-      <a href="#contact">Contact</a>
-    </nav>
+    <div class="footer-cols">
+      <div class="footer-brand">
+        <a class="brand" href="#home" aria-label="LawVault home">
+          <img src="./assets/images/logo.svg" alt="LawVault logo" width="30" height="30">
+          <span><span class="brand-name">LawVault</span><span class="brand-sub">LLB CLASS LIBRARY</span></span>
+        </a>
+        <p class="footer-tag" id="footTag">Study • Revise • Prepare • Succeed</p>
+      </div>
+      <nav class="footer-col" aria-label="Library">
+        <p class="label">Library</p>
+        <a href="#today">Today's Notes</a>
+        <a href="#semesters">Semester Notes</a>
+        <a href="#cases">Case Law Library</a>
+        <a href="#papers">Previous Papers</a>
+      </nav>
+      <nav class="footer-col" aria-label="Prepare">
+        <p class="label">Prepare</p>
+        <a href="#exam">Exam Preparation</a>
+        <a href="#pending">Pending &amp; Unverified</a>
+        <a href="#contact">Contact &amp; Feedback</a>
+        <a href="#home">Back to the top</a>
+      </nav>
+    </div>
+    <div class="footer-word" aria-hidden="true"><span class="brand-name">LawVault</span></div>
     <div class="copy">© <span id="year"></span> LawVault — LLB Class Library. <span id="footLegal">Notes are stored on Google Drive; this site only links to them.</span></div>
   </div>
 </footer>
 
 <button id="backTop" aria-label="Back to top">↑</button>
+<div class="grain" aria-hidden="true"></div>
 
 <script src="./assets/js/search.js"></script>
 <script src="./assets/js/app.js"></script>
-<script>
-/* Ascent loader: the 3D terrain module (vendored Three.js, ~1.3 MB)
-   is only fetched when it will actually run — never under reduced
-   motion, never without WebGL. Otherwise the static Everest photo
-   backdrop stays, and the site works exactly as before. */
-(function () {
-  try {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var probe = document.createElement('canvas');
-    var gl = probe.getContext('webgl2') || probe.getContext('webgl') || probe.getContext('experimental-webgl');
-    if (!gl) return;
-    var s = document.createElement('script');
-    s.type = 'module';
-    s.src = './assets/js/terrain.js';
-    document.body.appendChild(s);
-  } catch (e) { /* photo fallback stays */ }
-})();
-</script>
+<script type="module" src="./assets/js/stage.js"></script>
 </body>
 </html>

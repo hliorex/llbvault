@@ -1,10 +1,14 @@
-/* LawVault v7 — service worker (optional).
-   Cache-first for same-origin assets and data; navigation requests try
+/* LawVault v9 — service worker.
+   Stale-while-revalidate for same-origin assets and data; navigation requests try
    the network first and fall back to the cached homepage when offline.
-   Cache name is bumped from v5 so an old v5 cache is purged on update.
+   Cache name is new for the v9 public release so older caches are purged
+   and earlier releases never mix with this release's cache. The 3D model and
+   Three.js vendor files are runtime-cached after first use rather than
+   precached, so installing the PWA does not force a multi-megabyte
+   download on a weak connection.
    Note: Google Sheet reads (docs.google.com) are cross-origin and are
    never cached here, so Sheet edits show up without a cache purge. */
-var CACHE = 'lawvault-v7';
+var CACHE = 'lawvault-v9-release-1';
 var CORE = [
   './',
   './index.html',
@@ -13,14 +17,20 @@ var CORE = [
   './assets/css/admin.css',
   './assets/js/app.js',
   './assets/js/search.js',
+  './assets/js/stage.js',
+  './assets/js/library3d.js',
   './assets/js/admin.js',
-  './assets/js/terrain.js',
-  './assets/js/ascent-math.js',
-  './assets/vendor/three.module.js',
-  './assets/img/everest-backdrop.jpg',
   './assets/images/logo.svg',
   './assets/images/icon-192.png',
   './assets/images/icon-512.png',
+  './assets/img/keyframe-library.webp',
+  './assets/img/keyframe-library-sm.webp',
+  './assets/img/keyframe-shelves.webp',
+  './assets/img/keyframe-shelves-sm.webp',
+  './assets/img/keyframe-scales.webp',
+  './assets/img/keyframe-scales-sm.webp',
+  './assets/img/keyframe-book.webp',
+  './assets/img/keyframe-book-sm.webp',
   './data/site-config.json',
   './data/content.json',
   './data/sheets-config.json',
@@ -64,17 +74,18 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // cache-first for same-origin assets and data
+  // stale-while-revalidate: serve cache instantly, refresh it in the
+  // background so updates land on the next visit instead of never.
   event.respondWith(
     caches.match(req).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
+      var network = fetch(req).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return res;
-      });
+      }).catch(function () { return hit; });
+      return hit || network;
     })
   );
 });
